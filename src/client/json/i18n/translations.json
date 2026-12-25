@@ -1,0 +1,25 @@
+{
+	"langs": [
+		"english",
+		"french"
+	],
+	"strings": [
+		"#item_list",
+		"#name",
+		"#properties",
+		"#files",
+		"#material_editor",
+		"#display_manipulator",
+		"#display_skeleton",
+		"#display_bone_joints",
+		"#display_bones_as_lines",
+		"#id",
+		"#position",
+		"#quaternion",
+		"#scale",
+		"#world_position",
+		"#global_quaternion",
+		"#world_scale",
+		""
+	]
+}
