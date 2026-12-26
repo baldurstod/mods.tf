@@ -1,21 +1,29 @@
 import { CanvasAttributes, CanvasLayout, CanvasView, Graphics } from 'harmony-3d';
 import { Page, ShortcutHandler } from 'harmony-browser-utils';
+import { Tf2ItemId } from 'harmony-tf2-utils';
 import { CompoundInputElement, createElement, createShadowRoot, createTextInput, hide, I18n, show } from 'harmony-ui';
-import { Map2 } from 'harmony-utils';
-import { ItemFilterAttribute, STEAM_WORKSHOP_URL, Tf2CharacterManager, Tf2CharactersList, Tf2CharacterToClass, Tf2Class, Tf2ItemManager, Tf2ItemTemplate, Tf2LoadoutController } from 'loadout';
+import { Map3 } from 'harmony-utils';
+import { ItemFilterAttribute, STEAM_WORKSHOP_URL, Tf2CharacterManager, Tf2CharactersList, Tf2CharacterToClass, Tf2Class, Tf2ItemManager, Tf2ItemSource, Tf2ItemTemplate, Tf2LoadoutController } from 'loadout';
 import mainCSS from '../../css/main.css';
 import { LOADOUT_LAYOUT, MAIN_CANVAS } from '../constants';
 import { Controller } from '../controller';
 import { loadoutScene } from '../loadout/scene';
 
-export class MainPage extends Page {
+export type MainPageActivationParameters = {
+	itemId?: number;
+	itemStyle?: number;
+}
+
+export class MainPage extends Page<MainPageActivationParameters> {
 	#shadowRoot?: ShadowRoot;
+	#htmlItemsContainer?: HTMLElement;
+	#htmlSingleItem?: HTMLElement;
 	#htmlItemList?: HTMLElement;
 	#htmlNameFilter?: HTMLInputElement;
 	#mainCanvas: CanvasAttributes | null = null;
 	#htmlCanvas!: HTMLCanvasElement;
 	#itemsInitialized = false;
-	#htmlItems = new Map2<string, number, HTMLElement>();
+	#htmlItems = new Map3<Tf2ItemSource, Tf2ItemId, number, HTMLElement>();
 	#imgIntersectionObserver: IntersectionObserver;
 	#images = new Map<HTMLImageElement, string>();
 
@@ -39,17 +47,45 @@ export class MainPage extends Page {
 		this.#imgIntersectionObserver = new IntersectionObserver(callback);
 	}
 
-	override async activated(): Promise<void> {
+	override async activated(params?: MainPageActivationParameters): Promise<void> {
+		console.info('main page activated ', params);
 		Controller.dispatchEvent('pageactivated', { detail: 'main' });
 		this.#initItems();
 		this.#htmlNameFilter?.focus();
+
+		if (params?.itemId !== undefined) {
+			this.displaySingleItem(params.itemId, params.itemStyle ?? 0);
+		} else {
+			this.displayAllItems();
+		}
 	}
 
 	override async deactivated(): Promise<void> {
 
 	}
 
+	displaySingleItem(itemId: number, itemStyle: number): void {
+		this.#initHTML();
+		hide(this.#htmlItemsContainer);
+		show(this.#htmlSingleItem);
+
+		const template = Tf2ItemManager.getItemTemplate('tf2workshop', itemId, itemStyle);
+		console.info('template', template);
+	}
+
+	displayAllItems(): void {
+		this.#initHTML();
+		show(this.#htmlItemsContainer);
+		hide(this.#htmlSingleItem);
+		Tf2LoadoutController.dispatchEvent('setitemfilter', { detail: { attribute: ItemFilterAttribute.Id, value: undefined } });
+		this.#refreshItems();
+	}
+
 	#initHTML(): HTMLElement {
+		if (this.#shadowRoot) {
+			return this.#shadowRoot.host as HTMLElement;
+		}
+
 		this.#mainCanvas = Graphics.addCanvas({
 			name: MAIN_CANVAS,
 			layouts: [
@@ -78,7 +114,7 @@ export class MainPage extends Page {
 		this.#shadowRoot = createShadowRoot('div', {
 			adoptStyle: mainCSS,
 			childs: [
-				createElement('div', {
+				this.#htmlItemsContainer = createElement('div', {
 					class: 'items-container',
 					childs: [
 						createElement('div', {
@@ -100,6 +136,16 @@ export class MainPage extends Page {
 							child: createElement('div', { class: 'spacer' }),
 						}),
 					],
+				}),
+				this.#htmlSingleItem = createElement('div', {
+					class: 'single-item',
+					hidden: true,
+					childs: [
+						createElement('button', {
+							i18n: '#back_to_item_list',
+							$click: () => this.displayAllItems(),
+						}),
+					]
 				}),
 				createElement('div', {
 					class: 'viewer',
@@ -155,7 +201,7 @@ export class MainPage extends Page {
 	}
 
 	#refreshItems(): void {
-		for (const [, , htmlItem] of this.#htmlItems) {
+		for (const [, , , htmlItem] of this.#htmlItems) {
 			hide(htmlItem);
 		}
 
@@ -172,8 +218,8 @@ export class MainPage extends Page {
 
 		let row = 0;
 		let column = 0;
-		for (const [id, style, item] of items) {
-			let htmlItem = this.#htmlItems.get(id, style);
+		for (const [source, id, style, item] of items) {
+			let htmlItem = this.#htmlItems.get(source, id, style);
 			if (htmlItem) {
 				//this.#htmlItemsContainer?.append(htmlItem);
 				show(htmlItem);
@@ -189,7 +235,7 @@ export class MainPage extends Page {
 							class: 'links',
 							childs: [
 								createElement('a', {
-									href: `${STEAM_WORKSHOP_URL}${item.id.substring(1)}`,
+									href: `${STEAM_WORKSHOP_URL}${item.id}`,
 									target: '_blank',
 									innerText: item.name,
 									title: item.name,
@@ -210,7 +256,7 @@ export class MainPage extends Page {
 				this.#imgIntersectionObserver.observe(img);
 				this.#images.set(img, item.imageInventory ?? '');
 
-				this.#htmlItems.set(id, style, htmlItem);
+				this.#htmlItems.set(source, id, style, htmlItem);
 			}
 			htmlItem?.classList.remove('conflicting');
 
@@ -222,11 +268,11 @@ export class MainPage extends Page {
 			htmlItem.setAttribute('top', top);
 			htmlItem.setAttribute('left', left);
 
-			if (selectedItems.has(id)) {
+			if (selectedItems.has(source, id, style)) {
 				htmlItem?.classList.add('item-selected');
 			} else {
 				htmlItem?.classList.remove('item-selected');
-				if (conflictingItems.has(id, style)) {
+				if (conflictingItems.has(source, id, style)) {
 					htmlItem?.classList.add('conflicting');
 				}
 			}
@@ -247,7 +293,7 @@ export class MainPage extends Page {
 	#handleItemsScroll(): void {
 		const scrollTop = this.#htmlItemList!.scrollTop;
 
-		for (const [, , item] of this.#htmlItems) {
+		for (const [, , , item] of this.#htmlItems) {
 			const itemTop = Number(item.getAttribute('top'));
 			if (itemTop + 200 > scrollTop && itemTop < scrollTop + this.#htmlItemList!.clientHeight) {
 				this.#htmlItemList!.append(item);
@@ -291,7 +337,7 @@ export class MainPage extends Page {
 		Tf2LoadoutController.dispatchEvent('setitemfilter', { detail: { attribute: ItemFilterAttribute.Id, value: 'w' + id } });
 		await this.#initItems();
 
-		const template = Tf2ItemManager.getItemTemplate('w' + id, style);
+		const template = Tf2ItemManager.getItemTemplate('tf2workshop', id, style);
 		if (template) {
 			await this.#itemClicked(template);
 		}

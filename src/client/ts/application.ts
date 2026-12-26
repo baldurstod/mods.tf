@@ -11,7 +11,7 @@ import optionsmanager from '../json/optionsmanager.json';
 import { TF2_REPOSITORY } from './constants';
 import { Controller } from './controller';
 import { activeCameraControl, customLightsContainer, loadoutScene, orbitCamera, orbitCameraControl, setCustomLightsContainer } from './loadout/scene';
-import { MainPage } from './pages/mainpage';
+import { MainPage, MainPageActivationParameters } from './pages/mainpage';
 import { ApplicationPanel } from './view/applicationpanel';
 //import { ApplicationPanel } from './view/applicationpanel';
 
@@ -266,7 +266,7 @@ class Application extends SinglePageApplication {
 		const result = /\/(\d+)\/?(\d+)?/.exec(pathname);
 		if (result && result.length === 3) {
 			this.#mainPage.selectItem(Number(result[1]), Number(result[2] ?? 0));
-			await this.activatePage(this.#mainPage);
+			await this.activatePage<MainPageActivationParameters>(this.#mainPage, { itemId: Number(result[1]), itemStyle: Number(result[2] ?? 0)});
 			return;
 		}
 

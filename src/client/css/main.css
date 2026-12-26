@@ -5,7 +5,8 @@
 	height: 100%;
 }
 
-.items-container {
+.items-container,
+.single-item {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
@@ -13,6 +14,10 @@
 	/*max-width: 50%;*/
 	overflow: hidden;
 	position: relative;
+}
+
+.single-item {
+	background-color: red;
 }
 
 .items {
