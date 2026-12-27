@@ -9,7 +9,7 @@ run: build
 	dist/${BINARY_NAME}
 
 rollup:
-	./node_modules/rollup/dist/bin/rollup -c
+	./node_modules/rollup/dist/bin/rollup -c --watch
 
 translations:
 	./node_modules/rollup/dist/bin/rollup -c --environment TRANSLATIONS:true

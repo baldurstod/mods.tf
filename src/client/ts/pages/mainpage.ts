@@ -78,7 +78,7 @@ export class MainPage extends Page<MainPageActivationParameters> {
 		show(this.#htmlItemsContainer);
 		hide(this.#htmlSingleItem);
 		Tf2LoadoutController.dispatchEvent('setitemfilter', { detail: { attribute: ItemFilterAttribute.Id, value: undefined } });
-		this.#refreshItems();
+		//this.#refreshItems();
 	}
 
 	#initHTML(): HTMLElement {
@@ -334,7 +334,7 @@ export class MainPage extends Page<MainPageActivationParameters> {
 	}
 
 	async selectItem(id: number, style: number): Promise<void> {
-		Tf2LoadoutController.dispatchEvent('setitemfilter', { detail: { attribute: ItemFilterAttribute.Id, value: 'w' + id } });
+		Tf2LoadoutController.dispatchEvent('setitemfilter', { detail: { attribute: ItemFilterAttribute.Id, value: id } });
 		await this.#initItems();
 
 		const template = Tf2ItemManager.getItemTemplate('tf2workshop', id, style);
