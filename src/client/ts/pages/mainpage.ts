@@ -5,7 +5,7 @@ import { CompoundInputElement, createElement, createShadowRoot, createTextInput,
 import { Map3 } from 'harmony-utils';
 import { ItemFilterAttribute, STEAM_WORKSHOP_URL, Tf2CharacterManager, Tf2CharactersList, Tf2CharacterToClass, Tf2Class, Tf2Classes, Tf2ItemFilter, Tf2ItemManager, Tf2ItemSource, Tf2ItemTemplate, Tf2LoadoutController } from 'loadout';
 import mainCSS from '../../css/main.css';
-import { LOADOUT_LAYOUT, MAIN_CANVAS } from '../constants';
+import { inventoryPath, LOADOUT_LAYOUT, MAIN_CANVAS } from '../constants';
 import { Controller } from '../controller';
 import { loadoutScene } from '../loadout/scene';
 
@@ -22,19 +22,23 @@ export class MainPage extends Page<MainPageActivationParameters> {
 	#htmlSingleItemName?: HTMLElement;
 	#htmlItemClasses = new Map<Tf2Classes, [HTMLLabelElement, HTMLInputElement]>();
 	#htmlItemList?: HTMLElement;
+	#htmlItemReplacementList?: HTMLElement;
 	#htmlSelectAtLeastOne?: HTMLElement;
 	#htmlNameFilter?: HTMLInputElement;
 	#mainCanvas: CanvasAttributes | null = null;
 	#htmlCanvas!: HTMLCanvasElement;
 	#itemsInitialized = false;
 	#htmlItems = new Map3<Tf2ItemSource, Tf2ItemId, number, HTMLElement>();
+	#htmlItemsReplacement = new Map3<Tf2ItemSource, Tf2ItemId, number, HTMLElement>();
 	#imgIntersectionObserver: IntersectionObserver;
 	#images = new Map<HTMLImageElement, string>();
+	readonly #replacementFilter = new Tf2ItemFilter();
 
 	constructor() {
 		super('');
 		Tf2LoadoutController.addEventListener('itemsloaded', () => this.#refreshItems());
 		Tf2LoadoutController.addEventListener('filtersupdated', () => this.#refreshItems());
+		this.#replacementFilter.displayCosmetics = true;
 
 		const callback: IntersectionObserverCallback = (entries, observer) => {
 			entries.forEach(entry => {
@@ -96,31 +100,34 @@ export class MainPage extends Page<MainPageActivationParameters> {
 	}
 
 	async #updateClassFilter(): Promise<void> {
-		const filter = new Tf2ItemFilter();
-		filter.displayCosmetics = true;
+		//const filter = new Tf2ItemFilter();
+		this.#replacementFilter.displayCosmetics = true;
 		//filter.classes = s;
 		//const s = new Set<Tf2Classes>();
 		hide(this.#htmlSelectAtLeastOne);
 
 		let count = 0;
+		this.#replacementFilter.classes.clear();
 		for (const [c, [label, checkox]] of this.#htmlItemClasses) {
 			if (checkox.checked) {
-				filter.classes.add(c);
+				this.#replacementFilter.classes.add(c);
 				++count;
 			}
 		}
 
+		this.#replacementFilter.rejectAll = false;
 		if (count === 0) {
-			filter.rejectAll = true;
+			this.#replacementFilter.rejectAll = true;
 			show(this.#htmlSelectAtLeastOne);
 		}
 
 		//Tf2LoadoutController.dispatchEvent('setitemfilter', { detail: { attribute: ItemFilterAttribute.Classes, value: s } });
-		console.info('setitemfilter', filter.classes);
+		console.info('setitemfilter', this.#replacementFilter.classes);
 
 		await Tf2ItemManager.initItems();
-		const [items, conflictingItems, excludedItems] = Tf2ItemManager.getFilteredItems(filter);
-		console.info('filtered items', items, conflictingItems, excludedItems);
+		//const [items, conflictingItems, excludedItems] = Tf2ItemManager.getFilteredItems(filter);
+		//console.info('filtered items', items, conflictingItems, excludedItems);
+		this.#refreshItemsReplacement();
 	}
 
 	displayAllItems(): void {
@@ -225,6 +232,7 @@ export class MainPage extends Page<MainPageActivationParameters> {
 								createElement('span', {
 									i18n: '#select_a_replacement_item',
 								}),
+								/*
 								createElement('div', {
 									class: 'mod-item-item-list',
 									childs: [
@@ -232,6 +240,11 @@ export class MainPage extends Page<MainPageActivationParameters> {
 											style: 'position:absolute;top:500px;background-color: blue;height: 20px;  width: 100%;',
 										}),
 									],
+								}),
+								*/
+								this.#htmlItemReplacementList = createElement('div', {
+									class: 'items',
+									child: createElement('div', { class: 'spacer' }),
 								}),
 							],
 						}),
@@ -269,8 +282,10 @@ export class MainPage extends Page<MainPageActivationParameters> {
 		I18n.observeElement(this.#shadowRoot);
 
 		this.#htmlItemList.addEventListener('scroll', () => this.#handleItemsScroll(), { passive: true });
+		this.#htmlItemReplacementList.addEventListener('scroll', () => this.#handleItemsReplacementScroll(), { passive: true });
 		// Refresh item in case the window is resized
 		new ResizeObserver(() => this.#refreshItems()).observe(this.#htmlItemList);
+		new ResizeObserver(() => this.#refreshItemsReplacement()).observe(this.#htmlItemReplacementList);
 
 		Tf2LoadoutController.dispatchEvent('setitemsortdirection', { detail: { source: 'tf2workshop', direction: 'descending' } });
 
@@ -397,6 +412,109 @@ export class MainPage extends Page<MainPageActivationParameters> {
 		this.#handleItemsScroll();
 	}
 
+	#refreshItemsReplacement(): void {
+		for (const [, , , htmlItem] of this.#htmlItemsReplacement) {
+			hide(htmlItem);
+		}
+
+		//const selectedItems = Tf2ItemManager.getSelectedItems();
+		const [items/*, conflictingItems, excludedItems*/] = Tf2ItemManager.getFilteredItems(this.#replacementFilter);
+		console.info(items.size, items);
+
+		const w = this.#htmlItemReplacementList!.clientWidth;
+		const elementSize = 200;//OptionsManager.getItem('app.css.variables.item-manager-item-size') as number ?? 150;
+		const columns = w / elementSize;
+		const offset = (columns % 1) * elementSize / 2;
+		this.#htmlItemReplacementList!.style.setProperty('--item-size', `${elementSize}px`);
+		this.#htmlItemReplacementList!.style.setProperty('--offset', `${offset}px`);
+
+		let row = 0;
+		let column = 0;
+		for (const [source, id, style, item] of items) {
+			let htmlItem = this.#htmlItemsReplacement.get(source, id, style);
+			if (htmlItem) {
+				//this.#htmlItemsContainer?.append(htmlItem);
+				show(htmlItem);
+			} else {
+				let img: HTMLImageElement;
+				htmlItem = createElement('div', {
+					class: 'item',
+					childs: [
+						img = createElement('img', {
+							$click: () => this.#itemClicked(item),
+						}),
+						createElement('div', {
+							class: 'links',
+							childs: [
+								createElement('a', {
+									href: `${STEAM_WORKSHOP_URL}${item.id}`,
+									target: '_blank',
+									innerText: item.name,
+									title: item.name,
+								}),
+								/*
+								createElement('a', {
+									href: `${STEAM_PROFILE_URL}${item.getDefinition().creator}`,
+									target: '_blank',
+									innerText: item.name,
+									title: item.name,
+								}),
+								*/
+							],
+						}),
+					],
+				});
+
+				const imageInventory = item.imageInventory;
+				let src = '';
+				if (imageInventory) {
+					if (imageInventory && imageInventory.startsWith('http')) {
+						src = imageInventory;
+					} else {
+						src = inventoryPath + imageInventory.toLowerCase() + '.png';
+					}
+				}
+
+				this.#imgIntersectionObserver.observe(img);
+				this.#images.set(img, src);
+
+				this.#htmlItemsReplacement.set(source, id, style, htmlItem);
+			}
+			htmlItem?.classList.remove('conflicting');
+
+			htmlItem.style.position = 'absolute';
+			htmlItem.style.setProperty('--row', String(row));
+			htmlItem.style.setProperty('--column', String(column));
+			const top = String(row * elementSize);
+			const left = String(column * elementSize + offset);
+			htmlItem.setAttribute('top', top);
+			htmlItem.setAttribute('left', left);
+
+			/*
+			if (selectedItems.has(source, id, style)) {
+				htmlItem?.classList.add('item-selected');
+			} else {
+				htmlItem?.classList.remove('item-selected');
+				if (conflictingItems.has(source, id, style)) {
+					htmlItem?.classList.add('conflicting');
+				}
+			}
+			*/
+
+			++column;
+			if (column + 1 > columns) {
+				// Wrap to the next row
+				column = 0;
+				++row;
+			}
+		}
+
+		this.#htmlItemReplacementList!.style.setProperty('--rows', String(row));
+
+		this.#handleItemsReplacementScroll();
+	}
+
+
 	#handleItemsScroll(): void {
 		const scrollTop = this.#htmlItemList!.scrollTop;
 
@@ -404,6 +522,19 @@ export class MainPage extends Page<MainPageActivationParameters> {
 			const itemTop = Number(item.getAttribute('top'));
 			if (itemTop + 200 > scrollTop && itemTop < scrollTop + this.#htmlItemList!.clientHeight) {
 				this.#htmlItemList!.append(item);
+			} else {
+				item.remove();
+			}
+		}
+	}
+
+	#handleItemsReplacementScroll(): void {
+		const scrollTop = this.#htmlItemReplacementList!.scrollTop;
+
+		for (const [, , , item] of this.#htmlItemsReplacement) {
+			const itemTop = Number(item.getAttribute('top'));
+			if (itemTop + 200 > scrollTop && itemTop < scrollTop + this.#htmlItemReplacementList!.clientHeight) {
+				this.#htmlItemReplacementList!.append(item);
 			} else {
 				item.remove();
 			}
