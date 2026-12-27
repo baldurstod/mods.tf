@@ -20,6 +20,9 @@
 		"#world_position",
 		"#global_quaternion",
 		"#world_scale",
+		"#select_the_classes_affect_item_selection",
+		"#select_at_least_one_class",
+		"#select_a_replacement_item",
 		""
 	]
 }

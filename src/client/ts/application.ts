@@ -265,7 +265,7 @@ class Application extends SinglePageApplication {
 
 		const result = /\/(\d+)\/?(\d+)?/.exec(pathname);
 		if (result && result.length === 3) {
-			this.#mainPage.selectItem(Number(result[1]), Number(result[2] ?? 0));
+			await this.#mainPage.selectItem(Number(result[1]), Number(result[2] ?? 0));
 			await this.activatePage<MainPageActivationParameters>(this.#mainPage, { itemId: Number(result[1]), itemStyle: Number(result[2] ?? 0)});
 			return;
 		}

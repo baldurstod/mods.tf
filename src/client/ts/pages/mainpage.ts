@@ -3,7 +3,7 @@ import { Page, ShortcutHandler } from 'harmony-browser-utils';
 import { Tf2ItemId } from 'harmony-tf2-utils';
 import { CompoundInputElement, createElement, createShadowRoot, createTextInput, hide, I18n, show } from 'harmony-ui';
 import { Map3 } from 'harmony-utils';
-import { ItemFilterAttribute, STEAM_WORKSHOP_URL, Tf2CharacterManager, Tf2CharactersList, Tf2CharacterToClass, Tf2Class, Tf2ItemManager, Tf2ItemSource, Tf2ItemTemplate, Tf2LoadoutController } from 'loadout';
+import { ItemFilterAttribute, STEAM_WORKSHOP_URL, Tf2CharacterManager, Tf2CharactersList, Tf2CharacterToClass, Tf2Class, Tf2Classes, Tf2ItemFilter, Tf2ItemManager, Tf2ItemSource, Tf2ItemTemplate, Tf2LoadoutController } from 'loadout';
 import mainCSS from '../../css/main.css';
 import { LOADOUT_LAYOUT, MAIN_CANVAS } from '../constants';
 import { Controller } from '../controller';
@@ -18,7 +18,11 @@ export class MainPage extends Page<MainPageActivationParameters> {
 	#shadowRoot?: ShadowRoot;
 	#htmlItemsContainer?: HTMLElement;
 	#htmlSingleItem?: HTMLElement;
+	#htmlSingleItemImg?: HTMLImageElement;
+	#htmlSingleItemName?: HTMLElement;
+	#htmlItemClasses = new Map<Tf2Classes, [HTMLLabelElement, HTMLInputElement]>();
 	#htmlItemList?: HTMLElement;
+	#htmlSelectAtLeastOne?: HTMLElement;
 	#htmlNameFilter?: HTMLInputElement;
 	#mainCanvas: CanvasAttributes | null = null;
 	#htmlCanvas!: HTMLCanvasElement;
@@ -70,7 +74,53 @@ export class MainPage extends Page<MainPageActivationParameters> {
 		show(this.#htmlSingleItem);
 
 		const template = Tf2ItemManager.getItemTemplate('tf2workshop', itemId, itemStyle);
-		console.info('template', template);
+
+		const used = template?.getUsedByClasses();
+
+		console.info('template', template, template?.getUsedByClasses());
+
+		this.#htmlSingleItemImg!.src = template?.imageInventory ?? '';
+		this.#htmlSingleItemName!.innerText = template?.name ?? '';
+
+		for (const [c, [label, checkox]] of this.#htmlItemClasses) {
+			if (used?.has(c)) {
+				show(label);
+				checkox.checked = true;
+			} else {
+				hide(label);
+				checkox.checked = false;
+			}
+		}
+
+		void this.#updateClassFilter();
+	}
+
+	async #updateClassFilter(): Promise<void> {
+		const filter = new Tf2ItemFilter();
+		filter.displayCosmetics = true;
+		//filter.classes = s;
+		//const s = new Set<Tf2Classes>();
+		hide(this.#htmlSelectAtLeastOne);
+
+		let count = 0;
+		for (const [c, [label, checkox]] of this.#htmlItemClasses) {
+			if (checkox.checked) {
+				filter.classes.add(c);
+				++count;
+			}
+		}
+
+		if (count === 0) {
+			filter.rejectAll = true;
+			show(this.#htmlSelectAtLeastOne);
+		}
+
+		//Tf2LoadoutController.dispatchEvent('setitemfilter', { detail: { attribute: ItemFilterAttribute.Classes, value: s } });
+		console.info('setitemfilter', filter.classes);
+
+		await Tf2ItemManager.initItems();
+		const [items, conflictingItems, excludedItems] = Tf2ItemManager.getFilteredItems(filter);
+		console.info('filtered items', items, conflictingItems, excludedItems);
 	}
 
 	displayAllItems(): void {
@@ -111,6 +161,7 @@ export class MainPage extends Page<MainPageActivationParameters> {
 
 		let nameFilter: CompoundInputElement;
 		let characters: HTMLElement;
+		let classes: HTMLElement;
 		this.#shadowRoot = createShadowRoot('div', {
 			adoptStyle: mainCSS,
 			childs: [
@@ -145,6 +196,45 @@ export class MainPage extends Page<MainPageActivationParameters> {
 							i18n: '#back_to_item_list',
 							$click: () => this.displayAllItems(),
 						}),
+						createElement('div', {
+							class: 'mod-item',
+							childs: [
+								createElement('div', {
+									class: 'mod-item-header',
+									childs: [
+										this.#htmlSingleItemImg = createElement('img', {
+											class: 'mod-item-img',
+										}),
+										this.#htmlSingleItemName = createElement('span', {
+											class: 'mod-item-name',
+										}),
+									],
+								}),
+								createElement('span', {
+									i18n: '#select_the_classes_affect_item_selection',
+								}),
+								this.#htmlSelectAtLeastOne = createElement('span', {
+									i18n: '#select_at_least_one_class',
+									hidden: true,
+								}),
+								classes = createElement('div', {
+									class: 'mod-item-classes',
+									childs: [
+									],
+								}),
+								createElement('span', {
+									i18n: '#select_a_replacement_item',
+								}),
+								createElement('div', {
+									class: 'mod-item-item-list',
+									childs: [
+										createElement('div', {
+											style: 'position:absolute;top:500px;background-color: blue;height: 20px;  width: 100%;',
+										}),
+									],
+								}),
+							],
+						}),
 					]
 				}),
 				createElement('div', {
@@ -156,6 +246,24 @@ export class MainPage extends Page<MainPageActivationParameters> {
 				}),
 			],
 		});
+
+		for (const c in Tf2CharacterToClass) {
+			let htmlInput: HTMLInputElement;
+			let htmlLabel = createElement('label', {
+				parent: classes,
+				childs: [
+					htmlInput = createElement('input', {
+						type: 'checkbox',
+						$input: () => this.#updateClassFilter(),
+					}),
+					createElement('span', {
+						innerText: c,
+					}),
+				],
+			});
+
+			this.#htmlItemClasses.set(c as Tf2Classes, [htmlLabel, htmlInput]);
+		}
 
 		this.#htmlNameFilter = nameFilter.input;
 		I18n.observeElement(this.#shadowRoot);
@@ -206,8 +314,7 @@ export class MainPage extends Page<MainPageActivationParameters> {
 		}
 
 		const selectedItems = Tf2ItemManager.getSelectedItems();
-		const excludedItems = { e: 0 };
-		const [items, conflictingItems] = Tf2ItemManager.getFilteredItems(excludedItems);
+		const [items, conflictingItems, excludedItems] = Tf2ItemManager.getFilteredItems();
 
 		const w = this.#htmlItemList!.clientWidth;
 		const elementSize = 200;//OptionsManager.getItem('app.css.variables.item-manager-item-size') as number ?? 150;
@@ -322,7 +429,7 @@ export class MainPage extends Page<MainPageActivationParameters> {
 				return;
 			}
 
-			tf2Class = Tf2CharacterToClass[usedBy[0]];
+			tf2Class = Tf2CharacterToClass[usedBy[0] as Tf2Classes];
 			if (tf2Class === undefined) {
 				console.warn('can\'t find class', item);
 				return;
