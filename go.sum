@@ -1,5 +1,7 @@
 github.com/antonlindstrom/pgstore v0.0.0-20220421113606-e3a6e3fed12a h1:dIdcLbck6W67B5JFMewU5Dba1yKZA3MsT67i4No/zh0=
 github.com/antonlindstrom/pgstore v0.0.0-20220421113606-e3a6e3fed12a/go.mod h1:Sdr/tmSOLEnncCuXS5TwZRxuk7deH1WXVY8cve3eVBM=
+github.com/baldurstod/go-vpk-writer v0.0.0-20261231151350-c6ef70b65f0c h1:Fe0UirDr481neNXAaqWA+1eQJ9YRAA+qbAKqMD2cwxQ=
+github.com/baldurstod/go-vpk-writer v0.0.0-20261231151350-c6ef70b65f0c/go.mod h1:zJs8PxqwZ+9pHS93scwVnyUjXzH8stq2X0K+mT/1KwA=
 github.com/bytedance/gopkg v0.1.4 h1:oZnQwnX82KAIWb7033bEwtxvTqXcYMxDBaQxo5JJHWM=
 github.com/bytedance/gopkg v0.1.4/go.mod h1:v1zWfPm21Fb+OsyXN2VAHdL6TBb2L88anLQgdyje6R4=
 github.com/bytedance/sonic v1.15.2 h1:90H+rcF/FwLXwfB1cudOLq/je83n683Utf4Cbp0xHCo=

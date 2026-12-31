@@ -1,8 +1,9 @@
 import { CanvasAttributes, CanvasLayout, CanvasView, Graphics } from 'harmony-3d';
 import { Page, ShortcutHandler } from 'harmony-browser-utils';
 import { Tf2ItemId } from 'harmony-tf2-utils';
+import { JSONObject } from 'harmony-types';
 import { CompoundInputElement, createElement, createShadowRoot, createTextInput, hide, I18n, show } from 'harmony-ui';
-import { Map3 } from 'harmony-utils';
+import { fetchApi, Map3 } from 'harmony-utils';
 import { ItemFilterAttribute, STEAM_WORKSHOP_URL, Tf2CharacterManager, Tf2CharactersList, Tf2CharacterToClass, Tf2Class, Tf2Classes, Tf2ItemFilter, Tf2ItemManager, Tf2ItemSource, Tf2ItemTemplate, Tf2LoadoutController } from 'loadout';
 import mainCSS from '../../css/main.css';
 import { inventoryPath, LOADOUT_LAYOUT, MAIN_CANVAS } from '../constants';
@@ -33,6 +34,8 @@ export class MainPage extends Page<MainPageActivationParameters> {
 	#imgIntersectionObserver: IntersectionObserver;
 	#images = new Map<HTMLImageElement, string>();
 	readonly #replacementFilter = new Tf2ItemFilter();
+	#selectedWorkshopItemId?: number;
+	#selectedWorkshopItemStyle?: number;
 
 	constructor() {
 		super('');
@@ -73,6 +76,8 @@ export class MainPage extends Page<MainPageActivationParameters> {
 	}
 
 	displaySingleItem(itemId: number, itemStyle: number): void {
+		this.#selectedWorkshopItemId = itemId;
+		this.#selectedWorkshopItemStyle = itemStyle;
 		this.#initHTML();
 		hide(this.#htmlItemsContainer);
 		show(this.#htmlSingleItem);
@@ -441,26 +446,11 @@ export class MainPage extends Page<MainPageActivationParameters> {
 					class: 'item',
 					childs: [
 						img = createElement('img', {
-							$click: () => this.#itemClicked(item),
+							$click: () => this.#itemReplacementClicked(item),
 						}),
 						createElement('div', {
-							class: 'links',
-							childs: [
-								createElement('a', {
-									href: `${STEAM_WORKSHOP_URL}${item.id}`,
-									target: '_blank',
-									innerText: item.name,
-									title: item.name,
-								}),
-								/*
-								createElement('a', {
-									href: `${STEAM_PROFILE_URL}${item.getDefinition().creator}`,
-									target: '_blank',
-									innerText: item.name,
-									title: item.name,
-								}),
-								*/
-							],
+							class: 'item-name',
+							innerText: item.name,
 						}),
 					],
 				});
@@ -490,17 +480,6 @@ export class MainPage extends Page<MainPageActivationParameters> {
 			htmlItem.setAttribute('top', top);
 			htmlItem.setAttribute('left', left);
 
-			/*
-			if (selectedItems.has(source, id, style)) {
-				htmlItem?.classList.add('item-selected');
-			} else {
-				htmlItem?.classList.remove('item-selected');
-				if (conflictingItems.has(source, id, style)) {
-					htmlItem?.classList.add('conflicting');
-				}
-			}
-			*/
-
 			++column;
 			if (column + 1 > columns) {
 				// Wrap to the next row
@@ -513,7 +492,6 @@ export class MainPage extends Page<MainPageActivationParameters> {
 
 		this.#handleItemsReplacementScroll();
 	}
-
 
 	#handleItemsScroll(): void {
 		const scrollTop = this.#htmlItemList!.scrollTop;
@@ -569,6 +547,45 @@ export class MainPage extends Page<MainPageActivationParameters> {
 
 		const character = await Tf2CharacterManager.selectCharacter(tf2Class, loadoutScene, 0);
 		await character.toggleItem(item);
+	}
+
+	async #itemReplacementClicked(item: Tf2ItemTemplate): Promise<void> {
+		if (this.#selectedWorkshopItemId === undefined || this.#selectedWorkshopItemStyle === undefined) {
+			return;
+		}
+
+		console.info(item.name, this.#replacementFilter.classes, item);
+
+		const selectedClasses: Tf2Classes[] = [];
+		for (const [c, [label, checkox]] of this.#htmlItemClasses) {
+			if (checkox.checked) {
+				selectedClasses.push(c);
+			}
+		}
+
+		console.info(selectedClasses);
+
+		const { response } = await fetchApi<JSONObject>(document.location.origin, 'get-vpk', 1, {
+			workshop_id: this.#selectedWorkshopItemId,
+			workshop_style: this.#selectedWorkshopItemStyle,
+			replacement_id: item.id,
+			replacement_style: item.style,
+			classes: selectedClasses
+		});
+
+		console.info(response);
+
+		/*
+		if (response.success) {
+			this.#items = (response.result!.items as JSONObject[] | undefined) ?? [];
+			this.#uploadedItems = (response.result!.uploaded as JSONObject[] | undefined) ?? [];
+			return true;
+		} else {
+			this.#items = [];
+			this.#uploadedItems = [];
+			return false;
+		}
+		*/
 	}
 
 	async selectItem(id: number, style: number): Promise<void> {

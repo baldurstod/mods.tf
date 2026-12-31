@@ -29,6 +29,7 @@
   "dependencies": {
     "harmony-3d": "github:baldurstod/harmony-3d",
     "harmony-tf2-utils": "github:baldurstod/harmony-tf2-utils",
+    "harmony-types": "github:baldurstod/harmony-types",
     "loadout": "github:baldurstod/loadout",
     "translations": "github:baldurstod/translations"
   }

@@ -68,6 +68,7 @@ func initEngine(config Config) *gin.Engine {
 	r.Use(rewriteURL(r))
 	//r.Use(setHeaders())
 	r.StaticFS("/static", http.FS(useFS))
+	r.POST("/api", apiHandler)
 
 	return r
 }

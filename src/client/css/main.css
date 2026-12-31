@@ -54,6 +54,18 @@
 	height: 100%;
 }
 
+.item-name {
+	position: absolute;
+	bottom: 0px;
+	background-color: var(--grade-color, rgba(0, 0, 0, 0.5));
+	width: 100%;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	overflow: hidden;
+	color: white;
+	text-align: center;
+}
+
 .links {
 	position: absolute;
 	bottom: 0;

@@ -12,6 +12,7 @@ var ReleaseMode = "true"
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 
+	go initItems()
 	config, err := readConfig()
 	if err != nil {
 		log.Fatal("Error while reading configuration", err)
