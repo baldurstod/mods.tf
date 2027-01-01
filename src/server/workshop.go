@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"sync"
@@ -18,7 +19,7 @@ func initWorkshopItems() error {
 	defer mu.Unlock()
 
 	var jsonStr = []byte(`{"action":"get-items","version":1,"params":{}}`)
-	req, err := http.NewRequest("POST", WorkshopItemsUrl, bytes.NewBuffer(jsonStr))
+	req, err := http.NewRequest("POST", WorkshopApiUrl, bytes.NewBuffer(jsonStr))
 	if err != nil {
 		return fmt.Errorf("failed to create request")
 	}
@@ -121,7 +122,7 @@ func getWorkshopItemMetadatas(id int64, style int) (*ItemStyle, error) {
 		return nil, nil
 	}
 
-	req, err := http.NewRequest("GET", fmt.Sprintf("https://ugc.workshop.tf/%d/%d/%d/%d.json", creator, id, style, id), nil)
+	req, err := http.NewRequest("GET", fmt.Sprintf("%s%d/%d/%d/%d.json", WorkshopUgcUrl, creator, id, style, id), nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request")
 	}
@@ -143,9 +144,24 @@ func getWorkshopItemMetadatas(id int64, style int) (*ItemStyle, error) {
 	}
 
 	if item, ok := responseBody["item"].(map[string]any); ok {
-		i := addItem(SourceWorkshop, id, style, item)
+		i := addItem(SourceWorkshop, creator, id, style, item)
 		return i, nil
 	}
 
 	return nil, fmt.Errorf("workshop item not found")
+}
+
+func getModel(creator int64, id int64, style int, path string) ([]byte, error) {
+	resp, err := http.Get(fmt.Sprintf("%s%d/%d/%d/game/%s", WorkshopUgcUrl, creator, id, style, path))
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	resp.Body.Close()
+	return data, nil
 }

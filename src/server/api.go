@@ -4,10 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
 	"runtime/debug"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
+
+	govpkwriter "github.com/baldurstod/go-vpk-writer"
 )
 
 type ApiRequest struct {
@@ -108,8 +111,11 @@ func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiErr
 		return CreateApiError(UnexpectedError)
 	}
 
-	replacementModels := map[string][2]string{}
+	gameModels := map[string][2]string{}
 	workshopModels := map[string][2]string{}
+
+	vpk := govpkwriter.NewVpk()
+
 	for _, c := range classes {
 		class, ok := c.(string)
 		if !ok {
@@ -117,7 +123,7 @@ func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiErr
 		}
 		red, blu, err := getModels(SourceGame, replacementId, int(replacementStyle), class)
 		if err == nil {
-			replacementModels[class] = [2]string{red, blu}
+			gameModels[class] = [2]string{red, blu}
 		}
 
 		red, blu = workshopItem.getModel(class)
@@ -126,8 +132,45 @@ func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiErr
 		log.Println(red, blu, err)
 	}
 
-	log.Print(workshopId, workshopStyle, replacementId, replacementStyle, classes, replacementModels, workshopModels)
+	fileCount := 0
 
-	jsonSuccess(c, map[string]any{})
+	test := func(gameModel string, workshopModel string) {
+
+		data, err := getModel(workshopItem.creator, workshopItem.id, workshopItem.style, workshopModel)
+		if err == nil {
+			vpk.SetFile(gameModel, data)
+			fileCount++
+		}
+
+	}
+
+	for _, c := range classes {
+		class, ok := c.(string)
+		if !ok {
+			continue
+		}
+
+		gameModels := gameModels[class]
+		workshopModels := workshopModels[class]
+
+		test(gameModels[0], workshopModels[0])
+		test(re.ReplaceAllLiteralString(gameModels[0], "vvd"), re.ReplaceAllLiteralString(workshopModels[0], "vvd"))
+		test(re.ReplaceAllLiteralString(gameModels[0], "dx90.vtx"), re.ReplaceAllLiteralString(workshopModels[0], "dx90.vtx"))
+	}
+
+	if fileCount == 0 {
+		jsonError(c, CreateApiError(UnexpectedError))
+	}
+
+	buf, err := vpk.ToBytes()
+	if err != nil {
+		jsonError(c, CreateApiError(UnexpectedError))
+	}
+
+	log.Println(workshopId, workshopStyle, replacementId, replacementStyle, classes, gameModels, workshopModels)
+
+	jsonSuccess(c, map[string]any{"vpk": buf})
 	return nil
 }
+
+var re = regexp.MustCompile(`mdl$`)

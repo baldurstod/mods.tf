@@ -1,9 +1,9 @@
 import { CanvasAttributes, CanvasLayout, CanvasView, Graphics } from 'harmony-3d';
-import { Page, ShortcutHandler } from 'harmony-browser-utils';
+import { cleanFileName, Page, saveFile, ShortcutHandler } from 'harmony-browser-utils';
 import { Tf2ItemId } from 'harmony-tf2-utils';
 import { JSONObject } from 'harmony-types';
 import { CompoundInputElement, createElement, createShadowRoot, createTextInput, hide, I18n, show } from 'harmony-ui';
-import { fetchApi, Map3 } from 'harmony-utils';
+import { base64ToArrayBuffer, fetchApi, Map3 } from 'harmony-utils';
 import { ItemFilterAttribute, STEAM_WORKSHOP_URL, Tf2CharacterManager, Tf2CharactersList, Tf2CharacterToClass, Tf2Class, Tf2Classes, Tf2ItemFilter, Tf2ItemManager, Tf2ItemSource, Tf2ItemTemplate, Tf2LoadoutController } from 'loadout';
 import mainCSS from '../../css/main.css';
 import { inventoryPath, LOADOUT_LAYOUT, MAIN_CANVAS } from '../constants';
@@ -554,6 +554,12 @@ export class MainPage extends Page<MainPageActivationParameters> {
 			return;
 		}
 
+		const workshopTemplate = Tf2ItemManager.getItemTemplate('tf2workshop', this.#selectedWorkshopItemId, this.#selectedWorkshopItemStyle);
+		if (!workshopTemplate) {
+			// TODO: display an error message
+			return;
+		}
+
 		console.info(item.name, this.#replacementFilter.classes, item);
 
 		const selectedClasses: Tf2Classes[] = [];
@@ -574,6 +580,23 @@ export class MainPage extends Page<MainPageActivationParameters> {
 		});
 
 		console.info(response);
+
+
+		if (!response.success) {
+			// TODO: display error message
+			return
+		}
+
+
+
+		const content = base64ToArrayBuffer(response.result!.vpk as string);
+
+		const filename = cleanFileName(`mods.tf ${item.name} ${workshopTemplate.name}.vpk`);
+
+		const file = new File([new Blob([content])], filename);
+
+		saveFile(file);
+
 
 		/*
 		if (response.success) {

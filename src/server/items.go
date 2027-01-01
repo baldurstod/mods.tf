@@ -11,6 +11,7 @@ import (
 )
 
 type ItemStyle struct {
+	creator                int64 // Only for workshop items, 0 for game items
 	id                     int64
 	style                  int
 	modelPlayer            string
@@ -151,12 +152,12 @@ func initItems2(itemsJson map[string]any) error {
 		}
 
 		log.Println(key, defindex, style)
-		addItem(SourceGame, defindex, style, item)
+		addItem(SourceGame, 0, defindex, style, item)
 	}
 	return nil
 }
 
-func addItem(source ItemSource, id int64, style int, itemJson map[string]any) *ItemStyle {
+func addItem(source ItemSource, creator int64, id int64, style int, itemJson map[string]any) *ItemStyle {
 	getMap := func(data map[string]any, key string) map[string]string {
 		if modelPlayerPerClass, ok := data["model_player_per_class"].(map[string]any); ok {
 			m := map[string]string{}
@@ -171,7 +172,7 @@ func addItem(source ItemSource, id int64, style int, itemJson map[string]any) *I
 		return nil
 	}
 
-	item := ItemStyle{id: id, style: style}
+	item := ItemStyle{creator: creator, id: id, style: style}
 	if modelPlayer, ok := itemJson["model_player"].(string); ok {
 		item.modelPlayer = modelPlayer
 	}
