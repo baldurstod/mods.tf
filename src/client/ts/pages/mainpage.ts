@@ -591,7 +591,7 @@ export class MainPage extends Page<MainPageActivationParameters> {
 
 		const content = base64ToArrayBuffer(response.result!.vpk as string);
 
-		const filename = cleanFileName(`mods.tf ${item.name} ${workshopTemplate.name}.vpk`);
+		const filename = cleanFileName(`mods.tf ${item.name} ${workshopTemplate.name} ${workshopTemplate.id}.vpk`);
 
 		const file = new File([new Blob([content])], filename);
 
