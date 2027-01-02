@@ -10,7 +10,7 @@ import (
 	"sync"
 )
 
-var workshopItemToCreator = map[int64]int64{}
+var workshopItemToCreator = map[uint64]uint64{}
 
 var mu sync.Mutex
 
@@ -63,9 +63,9 @@ func initWorkshopItems2(itemsJson map[string]any) error {
 	}
 
 	var publishedfileidS string
-	var publishedfileid int64
+	var publishedfileid uint64
 	var creatorS string
-	var creator int64
+	var creator uint64
 	var err error
 	var item map[string]any
 	for _, itemJson := range items {
@@ -76,7 +76,7 @@ func initWorkshopItems2(itemsJson map[string]any) error {
 		if publishedfileidS, ok = item["publishedfileid"].(string); !ok {
 			return fmt.Errorf("failed to get item publishedfileid")
 		}
-		publishedfileid, err = strconv.ParseInt(publishedfileidS, 10, 64)
+		publishedfileid, err = strconv.ParseUint(publishedfileidS, 10, 64)
 		if err != nil {
 			continue
 		}
@@ -84,7 +84,7 @@ func initWorkshopItems2(itemsJson map[string]any) error {
 		if creatorS, ok = item["creator"].(string); !ok {
 			return fmt.Errorf("failed to get item style")
 		}
-		creator, err = strconv.ParseInt(creatorS, 10, 64)
+		creator, err = strconv.ParseUint(creatorS, 10, 64)
 		if err != nil {
 			continue
 		}
@@ -94,7 +94,7 @@ func initWorkshopItems2(itemsJson map[string]any) error {
 	return nil
 }
 
-func getWorkshopCreator(id int64) (int64, error) {
+func getWorkshopCreator(id uint64) (uint64, error) {
 	creator, found := workshopItemToCreator[id]
 	if found {
 		return creator, nil
@@ -111,7 +111,7 @@ func getWorkshopCreator(id int64) (int64, error) {
 	return 0, fmt.Errorf("creator not found")
 }
 
-func getWorkshopItemMetadatas(id int64, style int) (*ItemStyle, error) {
+func getWorkshopItemMetadatas(id uint64, style int) (*ItemStyle, error) {
 	item := getItem(SourceWorkshop, id, style)
 	if item != nil {
 		return item, nil
@@ -119,7 +119,7 @@ func getWorkshopItemMetadatas(id int64, style int) (*ItemStyle, error) {
 
 	creator, err := getWorkshopCreator(id)
 	if err != nil {
-		return nil, nil
+		return nil, err
 	}
 
 	req, err := http.NewRequest("GET", fmt.Sprintf("%s%d/%d/%d/%d.json", WorkshopUgcUrl, creator, id, style, id), nil)
@@ -151,7 +151,7 @@ func getWorkshopItemMetadatas(id int64, style int) (*ItemStyle, error) {
 	return nil, fmt.Errorf("workshop item not found")
 }
 
-func getModel(creator int64, id int64, style int, path string) ([]byte, error) {
+func getModel(creator uint64, id uint64, style int, path string) ([]byte, error) {
 	resp, err := http.Get(fmt.Sprintf("%s%d/%d/%d/game/%s", WorkshopUgcUrl, creator, id, style, path))
 	if err != nil {
 		return nil, err
@@ -164,4 +164,62 @@ func getModel(creator int64, id int64, style int, path string) ([]byte, error) {
 	}
 	resp.Body.Close()
 	return data, nil
+}
+
+func getWorkshopMaterial(id uint64, style int) ([]string, error) {
+	mu.Lock()
+	defer mu.Unlock()
+
+	requestBody := map[string]any{
+		"action":  "get-materials",
+		"version": 1,
+		"params": map[string]any{
+			"id":    id,
+			"style": style,
+		},
+	}
+	j, _ := json.Marshal(&requestBody)
+
+	req, err := http.NewRequest("POST", WorkshopApiUrl, bytes.NewBuffer(j))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request")
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute request")
+	}
+	defer resp.Body.Close()
+
+	responseBody := map[string]any{}
+	err = json.NewDecoder(resp.Body).Decode(&responseBody)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode json %w", err)
+	}
+
+	if success, ok := responseBody["success"].(bool); !ok || !success {
+		return nil, fmt.Errorf("failed to get workshop materials")
+	}
+
+	var result map[string]any
+	var ok bool
+	if result, ok = responseBody["result"].(map[string]any); !ok {
+		return nil, fmt.Errorf("failed to cast workshop materials result")
+	}
+
+	materials, ok := result["materials"].([]any)
+	if !ok {
+		return nil, fmt.Errorf("failed to cast workshop materials result")
+	}
+
+	m := make([]string, 0, 10)
+	for _, mat := range materials {
+		if s, ok := mat.(string); ok {
+			m = append(m, s)
+		}
+	}
+
+	return m, nil
 }

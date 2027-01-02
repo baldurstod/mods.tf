@@ -11,8 +11,8 @@ import (
 )
 
 type ItemStyle struct {
-	creator                int64 // Only for workshop items, 0 for game items
-	id                     int64
+	creator                uint64 // Only for workshop items, 0 for game items
+	id                     uint64
 	style                  int
 	modelPlayer            string
 	modelPlayerPerClass    map[string]string
@@ -79,7 +79,7 @@ func getModelPerClass(perClass map[string]string, class string) string {
 }
 
 var itemsReady = false
-var gameList = [2]map[int64]map[int]ItemStyle{{}, {}}
+var gameList = [2]map[uint64]map[int]ItemStyle{{}, {}}
 
 type ItemSource int
 
@@ -125,7 +125,7 @@ func initItems2(itemsJson map[string]any) error {
 	}
 
 	var defindexS string
-	var defindex int64
+	var defindex uint64
 	var styleS string
 	var style int
 	var err error
@@ -138,7 +138,7 @@ func initItems2(itemsJson map[string]any) error {
 		if defindexS, ok = item["defindex"].(string); !ok {
 			return fmt.Errorf("failed to get item defindex")
 		}
-		defindex, err = strconv.ParseInt(defindexS, 10, 64)
+		defindex, err = strconv.ParseUint(defindexS, 10, 64)
 		if err != nil {
 			continue
 		}
@@ -157,7 +157,7 @@ func initItems2(itemsJson map[string]any) error {
 	return nil
 }
 
-func addItem(source ItemSource, creator int64, id int64, style int, itemJson map[string]any) *ItemStyle {
+func addItem(source ItemSource, creator uint64, id uint64, style int, itemJson map[string]any) *ItemStyle {
 	getMap := func(data map[string]any, key string) map[string]string {
 		if modelPlayerPerClass, ok := data["model_player_per_class"].(map[string]any); ok {
 			m := map[string]string{}
@@ -192,7 +192,7 @@ func addItem(source ItemSource, creator int64, id int64, style int, itemJson map
 	return &item
 }
 
-func getItem(source ItemSource, id int64, style int) *ItemStyle {
+func getItem(source ItemSource, id uint64, style int) *ItemStyle {
 	item, found := gameList[source][id][style]
 	if found {
 		return &item
@@ -201,7 +201,7 @@ func getItem(source ItemSource, id int64, style int) *ItemStyle {
 	return nil
 }
 
-func getModels(source ItemSource, id int64, style int, class string) (string, string, error) {
+func getModels(source ItemSource, id uint64, style int, class string) (string, string, error) {
 	if !itemsReady {
 		return "", "", fmt.Errorf("items are not ready, try again later")
 	}

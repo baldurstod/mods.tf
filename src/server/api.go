@@ -62,11 +62,11 @@ func initSession(c *gin.Context) sessions.Session {
 
 func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiError {
 	var workshopIdF float64
-	var workshopId int64
+	var workshopId uint64
 	var workshopStyleF float64
 	var workshopStyle int
 	var replacementIdF float64
-	var replacementId int64
+	var replacementId uint64
 	var replacementStyleF float64
 	var replacementStyle int
 	var classes []any
@@ -79,7 +79,7 @@ func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiErr
 		logRequest(c, errors.New("workshop_id ko"))
 		return CreateApiError(InvalidParams)
 	}
-	workshopId = int64(workshopIdF)
+	workshopId = uint64(workshopIdF)
 
 	if workshopStyleF, ok = params["workshop_style"].(float64); !ok {
 		logRequest(c, errors.New("workshop_style ko"))
@@ -91,7 +91,7 @@ func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiErr
 		logRequest(c, errors.New("replacement_id ko"))
 		return CreateApiError(InvalidParams)
 	}
-	replacementId = int64(replacementIdF)
+	replacementId = uint64(replacementIdF)
 
 	if replacementStyleF, ok = params["replacement_style"].(float64); !ok {
 		logRequest(c, errors.New("replacement_style ko"))
@@ -116,6 +116,12 @@ func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiErr
 
 	vpk := govpkwriter.NewVpk()
 
+	materials, err := getWorkshopMaterial(workshopId, workshopStyle)
+	if err != nil {
+		logRequest(c, fmt.Errorf("unable to find workshop materials %d %d %w", workshopId, workshopStyle, err))
+		return CreateApiError(UnexpectedError)
+	}
+
 	for _, c := range classes {
 		class, ok := c.(string)
 		if !ok {
@@ -134,14 +140,16 @@ func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiErr
 
 	fileCount := 0
 
-	test := func(gameModel string, workshopModel string) {
-
+	addVpkFile := func(gameModel string, workshopModel string) {
 		data, err := getModel(workshopItem.creator, workshopItem.id, workshopItem.style, workshopModel)
 		if err == nil {
 			vpk.SetFile(gameModel, data)
 			fileCount++
 		}
+	}
 
+	for _, mat := range materials {
+		addVpkFile(mat, mat)
 	}
 
 	for _, c := range classes {
@@ -153,9 +161,9 @@ func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiErr
 		gameModels := gameModels[class]
 		workshopModels := workshopModels[class]
 
-		test(gameModels[0], workshopModels[0])
-		test(re.ReplaceAllLiteralString(gameModels[0], "vvd"), re.ReplaceAllLiteralString(workshopModels[0], "vvd"))
-		test(re.ReplaceAllLiteralString(gameModels[0], "dx90.vtx"), re.ReplaceAllLiteralString(workshopModels[0], "dx90.vtx"))
+		addVpkFile(gameModels[0], workshopModels[0])
+		addVpkFile(re.ReplaceAllLiteralString(gameModels[0], "vvd"), re.ReplaceAllLiteralString(workshopModels[0], "vvd"))
+		addVpkFile(re.ReplaceAllLiteralString(gameModels[0], "dx90.vtx"), re.ReplaceAllLiteralString(workshopModels[0], "dx90.vtx"))
 	}
 
 	if fileCount == 0 {
