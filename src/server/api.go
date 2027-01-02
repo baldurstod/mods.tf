@@ -134,8 +134,6 @@ func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiErr
 
 		red, blu = workshopItem.getModel(class)
 		workshopModels[class] = [2]string{red, blu}
-
-		log.Println(red, blu, err)
 	}
 
 	fileCount := 0
@@ -174,8 +172,6 @@ func apiGetVpk(c *gin.Context, s sessions.Session, params map[string]any) apiErr
 	if err != nil {
 		jsonError(c, CreateApiError(UnexpectedError))
 	}
-
-	log.Println(workshopId, workshopStyle, replacementId, replacementStyle, classes, gameModels, workshopModels)
 
 	jsonSuccess(c, map[string]any{"vpk": buf})
 	return nil

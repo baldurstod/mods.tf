@@ -130,7 +130,7 @@ func initItems2(itemsJson map[string]any) error {
 	var style int
 	var err error
 	var item map[string]any
-	for key, itemJson := range items {
+	for _, itemJson := range items {
 		if item, ok = itemJson.(map[string]any); !ok {
 			return fmt.Errorf("failed to get item defindex")
 		}
@@ -151,7 +151,6 @@ func initItems2(itemsJson map[string]any) error {
 			continue
 		}
 
-		log.Println(key, defindex, style)
 		addItem(SourceGame, 0, defindex, style, item)
 	}
 	return nil
